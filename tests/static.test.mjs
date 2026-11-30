@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {createHash} from 'node:crypto';
 import {archivePath,validDate,validRepo,esc} from '../scripts/site.mjs';
+import {flagForRepo} from '../scripts/flags.mjs';
 
 const file = date => fs.readFileSync(archivePath(date),'utf8');
 const count = date => Number(file(date).match(/<meta name="radar-count" content="(\d+)">/)[1]);
@@ -153,4 +154,19 @@ test('description typography collapses blank lines without discarding details',(
   assert.ok(cromford);
   assert.match(cromford,/每个阶段可指定不同模型/);
   assert.match(cromford,/进入合并、部署验证和线上复查/);
+});
+
+test('automatic topic and verified repository flags preserve China/Japan relevance',()=>{
+  assert.equal(flagForRepo('dcloudio/uni-app'),'CN');
+  assert.equal(flagForRepo('example/japanese-ime','','japanese-ime'.split(',')),'JP');
+  assert.equal(flagForRepo('example/chinese-ocr','',['chinese-language']),'CN');
+  assert.equal(flagForRepo('example/unknown','',['javascript','android']),'');
+});
+test('November 30 page keeps exactly 14 projects and marks verified uni-app',()=>{
+  const html=file('2026-11-30');
+  assert.equal((html.match(/<article class="project"/g)||[]).length,14);
+  assert.match(html,/data-repo="dcloudio\/uni-app"[^>]*data-flag="CN"/);
+  assert.match(html,/aria-label="中文相关项目">🇨🇳<\/span>/);
+  const home=fs.readFileSync('dist/index.html','utf8');
+  assert.match(home,/data-repo="dcloudio\/uni-app"[^>]*data-flag="CN"/);
 });
