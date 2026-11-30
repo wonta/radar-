@@ -1,53 +1,76 @@
-name: Publish editor-reviewed radar HTML to Pages
+name: Publish automatic GitHub radar to Pages
 on:
   push:
     branches: [main]
   pull_request:
   workflow_dispatch:
+  schedule:
+    # 08:00 JST = 23:00 UTC on the previous calendar date
+    - cron: '0 23 * * *'
 permissions:
-  contents: read
+  contents: write
   pages: write
   id-token: write
 concurrency:
   group: radar-pages-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  cancel-in-progress: false
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 30
     steps:
       - name: Checkout repository
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
-          persist-credentials: false
+          persist-credentials: true
       - name: Set up Node
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: '22'
-      - name: Build site and run tests from committed HTML
+      - name: Check scout syntax
+        run: node --check scripts/daily-scout.mjs
+      - name: Collect GitHub data and create immutable daily HTML
+        if: github.event_name != 'pull_request'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: node scripts/daily-scout.mjs
+      - name: Build site and run tests
         run: npm run check
-      - name: Verify immutable daily HTML snapshots
+      - name: Verify unchanged dated archives on pull requests
+        if: github.event_name == 'pull_request'
         run: |
           git diff --exit-code -- ':(glob)archive/*/*/[0-3][0-9].html'
           if [ -n "$(git ls-files --others --exclude-standard -- ':(glob)archive/*/*/[0-3][0-9].html')" ]; then
-            echo "Build generated unexpected daily HTML snapshots"
+            echo "Unexpected daily archive in review build"
             exit 1
           fi
+      - name: Commit new HTML and regenerated navigation
+        if: github.event_name != 'pull_request'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- index.html search.html archive/
+          if git diff --cached --quiet; then
+            echo "No new daily issue or index changes"
+          else
+            git commit -m "content: automatic GitHub metadata radar $(TZ=Asia/Tokyo date +%F)"
+            git push origin HEAD:main
+          fi
       - name: Install browser regression tools
-        if: github.event_name == 'push' || github.event_name == 'pull_request'
+        if: github.event_name == 'push' || github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
         run: npm install --no-save --package-lock=false --ignore-scripts @playwright/test@1.64.1
-      - name: Use preinstalled Chrome and optional CJK fonts
-        if: github.event_name == 'push' || github.event_name == 'pull_request'
+      - name: Use preinstalled Chrome
+        if: github.event_name == 'push' || github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
         timeout-minutes: 2
         run: |
           google-chrome --version
-          if [[ "${{ github.event_name }}" == "pull_request" ]]; then
+          if [[ "$GITHUB_EVENT_NAME" == "pull_request" ]]; then
             timeout 35s sudo apt-get update -qq || true
             timeout 45s sudo apt-get install -y -qq fonts-noto-cjk fonts-noto-color-emoji >/dev/null || true
             fc-cache -f || true
           fi
       - name: Browser regression
-        if: github.event_name == 'push' || github.event_name == 'pull_request'
+        if: github.event_name == 'push' || github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
         run: npx playwright test
       - name: Configure GitHub Pages
         if: github.event_name != 'pull_request'
