@@ -113,7 +113,7 @@ export function issuePage(issue) {
   const sourceLabel = issue.source === 'legacy-newsletter'
     ? '历史内容按原始记录恢复；历史热度未经重新核验。'
     : issue.source === 'github-actions-scout'
-      ? ''
+      ? '自动数据雷达：内容来自 GitHub 公开仓库元数据；英文简介保留原文，不代表源码审核或独立测试。'
       : '项目资料为编辑整理；功能及限制仍应以仓库说明为准。';
   const body = `
     <div class="eyebrow"><span class="dot"></span> DAILY OPEN SOURCE RADAR <span class="dash">/</span> ${esc(dateLabel)}</div>
