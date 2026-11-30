@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {issuePage, archivePath, validRepo} from './site.mjs';
+import {flagForRepo} from './flags.mjs';
 
 // Metadata-only radar. No LLM, README rewriting or external translation service.
 // Existing dated HTML archives are immutable.
@@ -49,7 +50,8 @@ const searches = [
   {query:'topic:cli pushed:>=' + daysAgo(14) + ' stars:>=50', sort:'updated'},
   {query:'topic:ai-agent pushed:>=' + daysAgo(14) + ' stars:>=40', sort:'updated'},
   {query:'topic:android pushed:>=' + daysAgo(14) + ' stars:>=50', sort:'updated'},
-  {query:'topic:japanese pushed:>=' + daysAgo(14) + ' stars:>=10', sort:'updated'}
+  {query:'topic:japanese pushed:>=' + daysAgo(14) + ' stars:>=10', sort:'updated'},
+  {query:'topic:chinese pushed:>=' + daysAgo(14) + ' stars:>=10', sort:'updated'}
 ];
 const candidates = new Map();
 let successfulSearches = 0;
@@ -103,17 +105,39 @@ function score(repo) {
 }
 const ranked = [...candidates.values()].sort((a, b) => score(b) - score(a) ||
   a.full_name.localeCompare(b.full_name));
-const selected = [], counts = new Map();
-for (const repo of ranked) {
-  const group = category(repo), n = counts.get(group) || 0;
-  if (n >= 4) continue;
+const selected = [], selectedIds = new Set(), counts = new Map();
+function add(repo) {
+  const id = repo.full_name.toLowerCase();
+  if (selectedIds.has(id) || selected.length >= 14) return false;
   selected.push(repo);
-  counts.set(group, n + 1);
+  selectedIds.add(id);
+  const group = category(repo);
+  counts.set(group, (counts.get(group) || 0) + 1);
+  return true;
+}
+// Reserve space for up to two evidence-backed Chinese-topic and Japanese-topic
+// repositories. Flags describe language/ecosystem relevance, never nationality.
+for (const repo of ranked) {
+  if (selected.length >= 10) break;
+  if ((counts.get(category(repo)) || 0) >= 4) continue;
+  add(repo);
+}
+for (const region of ['CN', 'JP']) {
+  let included = selected.filter(repo => flagForRepo(repo.full_name, '', repo.topics || []) === region).length;
+  for (const repo of ranked) {
+    if (included >= 2) break;
+    if (flagForRepo(repo.full_name, '', repo.topics || []) !== region) continue;
+    if (add(repo)) included++;
+  }
+}
+for (const repo of ranked) {
   if (selected.length >= 14) break;
+  if ((counts.get(category(repo)) || 0) >= 4) continue;
+  add(repo);
 }
 if (selected.length < 8) for (const repo of ranked) {
-  if (!selected.includes(repo)) selected.push(repo);
   if (selected.length >= 14) break;
+  add(repo);
 }
 if (selected.length < 4) throw Error('Fewer than four eligible projects; refusing an empty daily issue');
 
@@ -134,7 +158,8 @@ const entries = selected.map((repo, index) => {
     '；最近推送 ' + String(repo.pushed_at || '').slice(0, 10) +
     '；许可证 ' + license + (topics ? '；Topics：' + limit(topics, 110) : '') + '。';
   return {
-    project:{id:repo.full_name, name:repo.name, category:category(repo), flag:'', tags:[]},
+    project:{id:repo.full_name, name:repo.name, category:category(repo),
+      flag:flagForRepo(repo.full_name, '', repo.topics || []), tags:repo.topics || []},
     repo:repo.full_name, featured:index < 7, summary, detail,
     metric:{type:'total', value:repo.stargazers_count,
       display:repo.stargazers_count.toLocaleString('en-US'),
