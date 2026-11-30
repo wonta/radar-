@@ -7,6 +7,8 @@ on:
   schedule:
     # 08:00 JST = 23:00 UTC on the previous calendar date
     - cron: '0 23 * * *'
+    # Backup scan at 09:30 JST; existing daily HTML is never overwritten
+    - cron: '30 0 * * *'
 permissions:
   contents: write
   pages: write
@@ -44,18 +46,6 @@ jobs:
             echo "Unexpected daily archive in review build"
             exit 1
           fi
-      - name: Commit new HTML and regenerated navigation
-        if: github.event_name != 'pull_request'
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -- index.html search.html archive/
-          if git diff --cached --quiet; then
-            echo "No new daily issue or index changes"
-          else
-            git commit -m "content: automatic GitHub metadata radar $(TZ=Asia/Tokyo date +%F)"
-            git push origin HEAD:main
-          fi
       - name: Install browser regression tools
         if: github.event_name == 'push' || github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
         run: npm install --no-save --package-lock=false --ignore-scripts @playwright/test@1.64.1
@@ -72,6 +62,18 @@ jobs:
       - name: Browser regression
         if: github.event_name == 'push' || github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
         run: npx playwright test
+      - name: Commit new HTML and regenerated navigation
+        if: github.event_name != 'pull_request'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- index.html search.html archive/
+          if git diff --cached --quiet; then
+            echo "No new daily issue or index changes"
+          else
+            git commit -m "content: automatic GitHub metadata radar $(TZ=Asia/Tokyo date +%F)"
+            git push origin HEAD:main
+          fi
       - name: Configure GitHub Pages
         if: github.event_name != 'pull_request'
         uses: actions/configure-pages@v5

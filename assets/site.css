@@ -24,7 +24,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 .intro-subtitle{margin:12px 0 0;color:var(--muted);font-size:14px}
 .button{border:1px solid #d9ded3;border-radius:8px;padding:11px 17px;display:inline-flex;align-items:center;font-size:12px;min-height:42px;white-space:nowrap;font-weight:550}
 .button-light{background:var(--white)}
-.source-notice{font-size:11px;color:#8c9688;margin:0 0 31px}
+.source-notice{font-size:11px;color:#8c9688;margin:0 0 22px}
 .overview{border:1px solid var(--line);background:#fff;border-radius:var(--radius);margin:0 0 30px;overflow:hidden}
 .overview>summary{list-style:none;padding:14px 20px;cursor:pointer;font-size:14px;font-weight:650;display:flex;align-items:center;gap:14px}
 .overview>summary::-webkit-details-marker{display:none}
