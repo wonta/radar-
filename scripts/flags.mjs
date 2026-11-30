@@ -22,7 +22,9 @@ const reviewedTopicFlags=new Map([
   ['iszgroup/shiwake-ai','JP'],
   ['haru-powerplatform/pa45','JP'],
   ['pengchujin/aerial-tv','CN'],
-  ['xiaoyang111222/cn-math-taxonomy','CN']
+  ['xiaoyang111222/cn-math-taxonomy','CN'],
+  // Verified against the repository's Simplified-Chinese README and mini-program platforms.
+  ['dcloudio/uni-app','CN']
 ]);
 
 export function flagForRepo(id,explicit='',topics=[]){
