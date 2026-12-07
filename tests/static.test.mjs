@@ -167,6 +167,20 @@ test('November 30 page keeps exactly 14 projects and marks verified uni-app',()=
   assert.equal((html.match(/<article class="project"/g)||[]).length,14);
   assert.match(html,/data-repo="dcloudio\/uni-app"[^>]*data-flag="CN"/);
   assert.match(html,/aria-label="中文相关项目">🇨🇳<\/span>/);
-  const home=fs.readFileSync('dist/index.html','utf8');
-  assert.match(home,/data-repo="dcloudio\/uni-app"[^>]*data-flag="CN"/);
+});
+test('homepage always equals newest dated HTML issue, not a frozen example',()=>{
+  const dates=[];
+  for(const year of fs.readdirSync('archive').filter(x=>/^\d{4}$/.test(x))){
+    for(const month of fs.readdirSync('archive/'+year).filter(x=>/^(0[1-9]|1[0-2])$/.test(x))){
+      for(const name of fs.readdirSync('archive/'+year+'/'+month).filter(x=>/^\d{2}\.html$/.test(x))){
+        const candidate=year+'-'+month+'-'+name.slice(0,2);
+        if(validDate(candidate))dates.push(candidate);
+      }
+    }
+  }
+  assert.ok(dates.length>0,'expected at least one dated issue');
+  const newest=dates.sort().at(-1);
+  const expected=file(newest).replaceAll('href="../../../','href="').replaceAll('src="../../../','src="');
+  const homepage=fs.readFileSync('dist/index.html','utf8');
+  assert.equal(homepage,expected,'homepage must follow the newest daily issue when the date changes');
 });
